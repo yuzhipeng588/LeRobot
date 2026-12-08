@@ -19,7 +19,8 @@ Every autonomous arm command in `/click` and `/home` is computed exclusively fro
 | `tablet_tools/test_ground.py` | Simulated full-screen OpenCV + Win32 Test Ground (`1285 x 1040`, port `8768`) that scores left/right click accuracy (`radius = 10`, pass `<= 11 px`), drag faults, wrong-button faults, and raw pointer events. |
 | `tablet_tools/vision_stream.py` | Multi-camera ring-buffer HTTP daemon (`127.0.0.1:8767`) for side-profile & screen video verification. |
 | `tablet_tools/rsi_log.md` | Authoritative `Declared Control Formulas (F0–F6)` spec and chronological hardware benchmark ledger. |
-| `.agent/skills/` | Multi-agent RSI control & mandatory **Pre-Demo Formula Auditor** skill workflows (`so101-rsi-team`, `so101-tablet-control`). |
+| `.agent/skills/` | Safe 3D tablet-control & Pre-Demo Formula Audit guide (`so101-tablet-control`). |
+| `docs/APPROACH.md` | Concise summary of the final pure-formula 3D approach and brief retrospective of prior approaches tried. |
 
 ---
 
@@ -39,9 +40,11 @@ Manual passthrough endpoints (`/send_joints`, `/move_joints`) are isolated for i
 
 ---
 
+> See [`docs/APPROACH.md`](docs/APPROACH.md) for a concise walkthrough of the final pure-formula 3D controller design and the major approaches tried along the way.
+
 ## Pre-Demo Formula Audit Workflow
 
-Before any live Test Ground demo is executed (see `.agent/skills/so101-rsi-team/SKILL.md`), a read-only **Formula Auditor** checks that:
+Before any live Test Ground demo is executed (see `.agent/skills/so101-tablet-control/SKILL.md`), a read-only **Formula Auditor** checks that:
 1. Every autonomous arm movement in `/click` and `/home` computes angles exclusively from Formulas F0–F6 using constants in `kinematics_3d_calib.json`.
 2. Code `# FORMULA Fk` comments match `Declared Control Formulas` in `tablet_tools/rsi_log.md` 1:1.
 3. Zero hardcoded joint poses, degree offsets, lift ramps, per-target lookup tables, or `.get(..., fallback)` parameter defaults exist.

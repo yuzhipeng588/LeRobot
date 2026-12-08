@@ -1,37 +1,19 @@
-# SO-101 Tablet Control — Persistent RSI Experiment & Lessons Ledger
+# SO-101 Tablet Control — Formula Spec & Experiment Ledger
 
-> **Rule for ALL RSI Agents:** Read this file BEFORE every iteration and append a concise entry AFTER every iteration. Never repeat an abandoned approach listed below.
+> For a concise high-level summary of the final approach and lessons learned, see [`docs/APPROACH.md`](../docs/APPROACH.md).
 
-## Verified Physics & System Facts
+## Current System Overview (Model v7.9 — Pure-Formula 3D Control)
 - **Hardware & Services:**
-  - `tablet_server.py` (`http://127.0.0.1:8766`): runs under signed base CPython 3.12 (`C:\Users\zhipe\AppData\Roaming\uv\python\cpython-3.12-windows-x86_64-none\python.exe`). Reloads in `1 s` via `POST /restart`.
-  - `vision_stream.py` (`http://127.0.0.1:8767`): 3 fps rolling buffer of OBS `screen` (idx 3), wrist `cam 1` (idx 1), overhead `cam 2` (idx 2). Exports 3-camera `.mp4` via `GET /save_video?seconds=55&out=...`.
-  - `test_ground.py` (`http://127.0.0.1:8768`): launched via `POST :8766/launch_test_ground`. Game-icon size: `radius = 14 px`, hit radius `18 px`. Dot button field is `required` (`"left"` / `"right"`).
-- **Kinematics & Click Physics:**
-  - **Dual-joint lift (`shoulder_lift -11°`, `elbow_flex -7°`)** is mandatory before horizontal travel to defeat extended-reach gravity stall and prevent dragging.
-  - **Windows Right-Click (`HoldTime = 2300 ms`):** Requires a completely motionless `3.2 s` physical touch until the white circle completes (`<ButtonPress-3>`).
-  - **Linear Drop-Parallax (`R² ≈ 0.96`):** Lowering from ~8 mm EMR hover to the glass shifts the cursor predictably as a smooth linear function of `y`: `drop_dx ≈ -8 px`, `drop_dy(y) = drop_dy_0 + drop_dy_y * (y - 160) / 500` (`~16 px` at top, `~65 px` at bottom). Updating `(drop_dx_0, drop_dy_0, drop_dy_y)` online via SGD (`lr = 0.20–0.25`) generalizes across the entire tablet and adapts if the tablet shifts.
-  - **Tablet Tilt (from Video Diagnosis):** Back/top of tablet sits slightly higher relative to the rough calib plane than front/bottom → top needs higher hover clearance (`-3.8°`), bottom needs deeper touchdown (`d_lift_left = 2.7°`, `d_lift_right = 3.3°`).
-
-## Never-Repeat Rules (Abandoned Approaches)
-1. **NO software `SendInput` clicks** — 100% physical Option 2 only.
-2. **NO `GetAsyncKeyState(0x01)`** — does not fire for Wacom Ink (`WM_POINTERDOWN`).
-3. **NO `.venv\Scripts\python.exe`** — blocked by Windows Smart App Control; use PowerShell `Invoke-RestMethod` or signed base CPython 3.12.
-4. **NO mid-descent horizontal nudge (Stage 4b)** — if Stage 4a touches early, nudging X/Y drags the pen across the glass.
-5. **NO `gx = 1.35` on sign-reversal** — amplifies hover oscillation; damp reversals (`0.72`) and only boost when stuck.
-6. **NO unguarded low-level `lift_hov_off` auto-overwrite** or off-tablet (`x > 1265 or y > 1005`) online SGD updates.
-7. **NO code/parameter edit without watching the 3-camera `.mp4` video first.**
-
-## Target Exit Criteria (`r = 14 px`, `18 px` hit radius)
-- Cold first-try pass rate: **`>= 5/6`** (both Left and Right clicks verified)
-- Drag faults: **`<= 1`** (ideally `0`)
-- Wrong-button faults: **`0`**
-- Speed: **`<= 45 s`** for 6 dots (~4 s left, ~7 s right)
-- Online adaptation verified (no hard-coded per-dot hacks)
+  - `tablet_server.py` (`http://127.0.0.1:8766`): pure closed-form 3D hardware executor (**Formulas F1–F6**) reading calibrated constants strictly from `kinematics_3d_calib.json` (zero hardcoded poses/offsets, zero `.get()` fallbacks). Supports in-place reload via `POST /restart`.
+  - `kinematics_3d.py`: exact 3D kinematics (**F0–F2**), differential vertical drop (**F3**), 5-parameter learned drop compliance + elastic pan coupling (**F4**), and ratio-matched inverse-compliance vertical lift (**F5**).
+  - `vision_stream.py` (`http://127.0.0.1:8767`): multi-camera rolling buffer exporting `.mp4` verification recordings via `GET /save_video`.
+  - `test_ground.py` (`http://127.0.0.1:8768`): full-screen `1285 × 1040` benchmark simulator (`radius = 10`, pass `<= 11 px`, dot button field `required`).
+- **Pre-Demo Gate:** Run `python tablet_tools/kinematics_3d.py` self-test + read-only **Formula Auditor** verification before any Test Ground demo.
+- **Note on Historical Entries Below:** Iterations `0–3` and the earlier experiments below document the progression from early 2D angle-offset prototypes and an initial multi-agent RSI workflow (later simplified to a direct engineering loop + Formula Auditor gate) up through the final `Declared Control Formulas (Model v7)` spec and `Run 29` (`8/9 = 88.9%`, `0` drags, `0` wrong buttons).
 
 ---
 
-## Iteration History
+## Early Historical Log (Pre-3D Archive)
 
 ### Iter 0 — Baseline Video-Diagnosed Run (`task-1546`, 2026-12-06)
 - **Model:** Online linear parallax (`drop_dx_0=-6, drop_dy_0=16, drop_dy_y=36`), flat `d_lift_left=2.0, d_lift_right=2.7`, `lift_hov_off=-3.3/-3.2/-3.0`.
