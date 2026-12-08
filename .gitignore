@@ -1,0 +1,21 @@
+# Local runtime outputs & media
+outputs/
+*.mp4
+*.avi
+*.mkv
+
+# Python cache & virtual environments
+__pycache__/
+*.py[cod]
+*$py.class
+.venv/
+venv/
+
+# Runtime logs, frames, traces & private game assets
+tablet_tools/agent_obs/
+tablet_tools/stream_frames/
+tablet_tools/*.jsonl
+tablet_tools/*_demos.json
+tablet_tools/manual_demo_trace.json
+tablet_tools/demo_rclick.json
+tablet_tools/game_bg_*.png

@@ -1,0 +1,182 @@
+[
+  {
+    "ts_iso": "2026-12-07T17:06:07",
+    "calib_session_id": "leader_20261207_171149",
+    "grid_target": [
+      300,
+      220
+    ],
+    "cursor": [
+      290,
+      210
+    ],
+    "joints": {
+      "shoulder_pan": 2.33,
+      "shoulder_lift": 27.956,
+      "elbow_flex": 64.484,
+      "wrist_flex": -96.703,
+      "wrist_roll": -91.121
+    },
+    "emr_cursor": [
+      291,
+      188
+    ],
+    "emr_joints": {
+      "shoulder_pan": 2.33,
+      "shoulder_lift": 26.725,
+      "elbow_flex": 64.484,
+      "wrist_flex": -96.703,
+      "wrist_roll": -91.033
+    }
+  },
+  {
+    "ts_iso": "2026-12-07T17:06:27",
+    "calib_session_id": "leader_20261207_171149",
+    "grid_target": [
+      980,
+      220
+    ],
+    "cursor": [
+      975,
+      230
+    ],
+    "joints": {
+      "shoulder_pan": 10.681,
+      "shoulder_lift": 24.703,
+      "elbow_flex": 63.077,
+      "wrist_flex": -90.022,
+      "wrist_roll": -91.385
+    },
+    "emr_cursor": [
+      988,
+      160
+    ],
+    "emr_joints": {
+      "shoulder_pan": 10.681,
+      "shoulder_lift": 24.703,
+      "elbow_flex": 61.319,
+      "wrist_flex": -90.022,
+      "wrist_roll": -91.385
+    }
+  },
+  {
+    "ts_iso": "2026-12-07T17:07:19",
+    "calib_session_id": "leader_20261207_171149",
+    "grid_target": [
+      640,
+      540
+    ],
+    "cursor": [
+      630,
+      542
+    ],
+    "joints": {
+      "shoulder_pan": 7.253,
+      "shoulder_lift": 14.593,
+      "elbow_flex": 74.33,
+      "wrist_flex": -86.945,
+      "wrist_roll": -91.385
+    },
+    "emr_cursor": [
+      634,
+      523
+    ],
+    "emr_joints": {
+      "shoulder_pan": 7.253,
+      "shoulder_lift": 13.451,
+      "elbow_flex": 74.418,
+      "wrist_flex": -86.857,
+      "wrist_roll": -91.297
+    }
+  },
+  {
+    "ts_iso": "2026-12-07T17:10:16",
+    "calib_session_id": "leader_20261207_171149",
+    "grid_target": [
+      300,
+      880
+    ],
+    "cursor": [
+      297,
+      867
+    ],
+    "joints": {
+      "shoulder_pan": 2.769,
+      "shoulder_lift": 17.67,
+      "elbow_flex": 83.297,
+      "wrist_flex": -99.516,
+      "wrist_roll": -90.681
+    },
+    "emr_cursor": [
+      299,
+      865
+    ],
+    "emr_joints": {
+      "shoulder_pan": 2.769,
+      "shoulder_lift": 15.824,
+      "elbow_flex": 84.264,
+      "wrist_flex": -99.516,
+      "wrist_roll": -90.681
+    }
+  },
+  {
+    "ts_iso": "2026-12-07T17:10:32",
+    "calib_session_id": "leader_20261207_171149",
+    "grid_target": [
+      1052,
+      1003
+    ],
+    "cursor": [
+      1042,
+      998
+    ],
+    "joints": {
+      "shoulder_pan": 13.582,
+      "shoulder_lift": 16.176,
+      "elbow_flex": 84.615,
+      "wrist_flex": -99.516,
+      "wrist_roll": -90.681
+    },
+    "emr_cursor": [
+      1042,
+      987
+    ],
+    "emr_joints": {
+      "shoulder_pan": 13.582,
+      "shoulder_lift": 14.945,
+      "elbow_flex": 84.703,
+      "wrist_flex": -99.516,
+      "wrist_roll": -90.681
+    }
+  },
+  {
+    "ts_iso": "2026-12-07T17:11:47",
+    "calib_session_id": "leader_20261207_171149",
+    "grid_target": [
+      700,
+      500
+    ],
+    "cursor": [
+      697,
+      497
+    ],
+    "joints": {
+      "shoulder_pan": 7.604,
+      "shoulder_lift": 26.022,
+      "elbow_flex": 71.341,
+      "wrist_flex": -100.396,
+      "wrist_roll": -90.593
+    },
+    "emr_cursor": [
+      702,
+      451
+    ],
+    "emr_joints": {
+      "shoulder_pan": 7.604,
+      "shoulder_lift": 23.385,
+      "elbow_flex": 71.516,
+      "wrist_flex": -100.396,
+      "wrist_roll": -90.593
+    }
+  }
+]

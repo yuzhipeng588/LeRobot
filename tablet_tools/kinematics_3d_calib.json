@@ -1,0 +1,154 @@
+{
+  "schema_version": 2,
+  "model_version": 7,
+  "calib_session_id": "leader_20261207_171149",
+  "updated_at": "2026-12-08T01:30:32",
+  "L1_mm": 115.99,
+  "L2_mm": 134.9,
+  "r0_mm": 38.8,
+  "L_grip_mm": 105.503,
+  "L_pen_mm": 66.24,
+  "s_pen_mm": -2.605,
+  "d_pan_deg": 2.362,
+  "d_p1_deg": 6.927,
+  "d_p2_deg": 82.772,
+  "d_aw_deg": -7.47,
+  "vertical_sum_deg": 0.0,
+  "wrist_roll_deg": -91.297,
+  "plane_p0": [
+    4.0642,
+    246.1539,
+    -82.3804
+  ],
+  "plane_u": [
+    0.049096,
+    0.000525,
+    0.000752
+  ],
+  "plane_v": [
+    -0.004444,
+    -0.065426,
+    -0.002141
+  ],
+  "h_hover_mm": 24.0,
+  "h_left_mm": -0.8,
+  "h_right_mm": -0.85,
+  "h_clear_mm": 28.0,
+  "drop_dx_mm": 0.0,
+  "drop_dy_mm": 0.0,
+  "servo_drop_model": {
+    "shoulder_lift": [
+      0.8439,
+      0.0
+    ],
+    "elbow_flex": [
+      0.452,
+      0.0785,
+      "deadband"
+    ],
+    "wrist_flex": [
+      0.8583,
+      0.0
+    ],
+    "shoulder_pan_coupling": 0.0316
+  },
+  "fit_stats": {
+    "n_samples": 22,
+    "n_emr_valid": 22,
+    "n_drop_pairs": 20,
+    "rmse_3d_mm": 1.029,
+    "max_z_flatness_mm": 1.686,
+    "rmse_z_flatness_mm": 0.615,
+    "mean_xy_px": 13.29,
+    "max_xy_px": 33.58,
+    "servo_rmse_deg": 0.283,
+    "loo_drop_pass_rate": 0.812,
+    "loo_drop_mean_px": 8.29,
+    "emr_ceiling_median_mm": 5.49,
+    "emr_ceiling_std_mm": 1.37,
+    "tablet_width_mm": 62.9,
+    "tablet_height_mm": 68.2,
+    "drop_mean_px": 7.28,
+    "drop_median_px": 7.47,
+    "drop_compliance_method": "cursor_4param",
+    "n_lift_obs": 26,
+    "lift_height_rmse_mm": 1.686
+  },
+  "servo_lift_model": {
+    "shoulder_lift": 0.28,
+    "elbow_flex": 0.26,
+    "wrist_flex": 0.95
+  },
+  "h_travel_mm": 45.0,
+  "h_release_mm": 20.0,
+  "home_screen_xyz": [
+    550.0,
+    50.0,
+    70.0
+  ],
+  "motion_params": {
+    "sweep_lead_x_px": 220.0,
+    "sweep_lead_y_px": 140.0,
+    "sweep_edge_x_px": 220.0,
+    "sweep_edge_y_px": 900.0,
+    "sweep_clearance_mm": 6.5,
+    "sweep_lead_duration_s": 0.28,
+    "sweep_lead_settle_s": 0.08,
+    "sweep_glide_duration_s": 0.38,
+    "sweep_glide_settle_s": 0.18,
+    "hover_gain": 0.65,
+    "hover_tol_px": 3.5,
+    "hover_max_steps": 9,
+    "hover_aim_refresh_mm": 0.5,
+    "hover_abort_err_px": 35.0,
+    "hover_h_min_mm": 5.0,
+    "hover_h_floor_mm": 4.5,
+    "hover_h_guard_mm": 6.4,
+    "hover_h_step_mm": 2.0,
+    "hover_h_graze_lift_mm": 4.0,
+    "hover_h_max_mm": 22.0,
+    "hover_h_oob_min_mm": 12.0,
+    "acq_h_min_mm": 6.0,
+    "acq_h_max_enc_mm": 13.5,
+    "acq_max_dist_px": 260.0,
+    "drop_pred_clamp_x_px": 45.0,
+    "drop_pred_clamp_y_px": 68.0,
+    "left_drop_duration_s": 0.16,
+    "left_settle_s": 0.02,
+    "right_drop_duration_s": 0.17,
+    "right_hold_s": 2.5,
+    "right_pre_pause_s": 0.65,
+    "right_min_hover_h_mm": 1.8,
+    "right_hop_h_mm": 2.5,
+    "release_duration_s": 0.19,
+    "release_post_settle_s": 0.12,
+    "max_lift_cmd_deg": 24.0,
+    "hover_h_ceil_mm": 8.8,
+    "hover_h_ceil_min_cmd_mm": 12.0,
+    "hover_h_ceil_max_trims": 3,
+    "droop_clamp_shoulder_deg": [
+      0.0,
+      9.0
+    ],
+    "touch_h_safety_bounds_mm": [
+      -1.5,
+      3.0
+    ],
+    "screen_bounds_x": [
+      -80.0,
+      1380.0
+    ],
+    "screen_bounds_y": [
+      -80.0,
+      1140.0
+    ],
+    "lead_bounds_x": [
+      -40.0,
+      1320.0
+    ],
+    "lead_bounds_y": [
+      20.0,
+      1060.0
+    ]
+  }
+}
