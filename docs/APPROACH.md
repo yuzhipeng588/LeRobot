@@ -36,3 +36,16 @@ Every autonomous arm command in `/click` and `/home` is derived strictly from cl
 | **3. Early 3D Lift Fixes** | Uncompensated geometric vertical lift (**F3** upward) or hardcoded joint lift-ramp arrays | Uncompensated **F3** upward commands caused large wrist pitch dives during retract (`WRONG_BUTTON` / glass scrapes), while hardcoded lift arrays violated pure-formula rules and saturated `shoulder_lift`. Solved cleanly by **F5** ratio-matched inverse compliance + uniform scalar envelope. |
 | **4. Slower / Deeper Touch Timing** | Increasing `left_drop_duration_s` (`0.20 s`), `left_settle_s` (`0.06 s`), `h_left_mm` (`-0.9`), and `right_drop_duration_s` (`0.22 s`) | Slower descent caused small lateral nib creep on initial glass contact, aborting Windows Ink Press-and-Hold (`4/9` wrong-button faults). Restoring crisp `0.16 s` / `0.02 s` left and `0.17 s` right drops reduced wrong-button faults to **0 / 9**. |
 | **5. Touch vs. Registered Compliance Fitting** | Fitting Formula **F4** solely on encoder/cursor readback at `s5_touch` | Windows Ink registers pointer down ~6–7 px lower as upward release begins, leaving systematic `+Y` misses on centered touches. Fitting the exact same 5 universal **F4** constants directly against registered Test Ground hits lifted Leave-One-Zone-Out accuracy from `79.2%` to **`87.5%`** (`8/9` first-try pass, `0` drags, `0` wrong buttons). |
+
+---
+
+## 3. Recalibration & Cross-Session Maintenance
+
+Because all arm geometry and compliance constants live in [`tablet_tools/kinematics_3d_calib.json`](../tablet_tools/kinematics_3d_calib.json), formulas never need to be rewritten after normal hardware drift—only the learned numbers are recalculated via [`tablet_tools/warmup_recalibrate.py`](../tablet_tools/warmup_recalibrate.py) using deterministic optimization (zero heuristics or random constants):
+
+1. **Level 1 — Normal Drift (`warmup_recalibrate.py --check-only` / `--apply-refit`):**
+   - Runs a standardized 9-zone Test Ground pass (4 corners, 4 mid-edges, center).
+   - If accuracy drops below threshold or drags appear, re-fits **only** the 5 universal downward **Formula F4** compliance parameters (`servo_drop_model`, `least_squares` against fresh registered click shifts) and, when release drags or large Y-drift occur, the 3 upward **Formula F5** motor tracking efficiencies (`servo_lift_model`).
+   - Holds out each target zone in turn (**Leave-One-Zone-Out**) and backs up + updates `kinematics_3d_calib.json` **only** if out-of-sample cross-validation improves, followed by the Formula Auditor check and in-place reload.
+2. **Level 2 — Physical Setup Moved (`manual_calibrate_3d.py` + Level 1):**
+   - If the tablet, stylus mount, or arm base physically moved, run [`tablet_tools/manual_calibrate_3d.py`](../tablet_tools/manual_calibrate_3d.py) (9 zero-force guided touches) to re-fit the flat tablet plane and pen vector, then run Level 1 (`--apply-refit`) to refresh compliance parameters.

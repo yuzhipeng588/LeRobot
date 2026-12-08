@@ -574,7 +574,55 @@ def fit_cursor_drop_compliance(
         "n_drop_pairs": len(drop_pairs),
         "drop_mean_px": round(float(np.mean(errs)), 2),
         "drop_median_px": round(float(np.median(errs)), 2),
-        "drop_compliance_method": "cursor_4param",
+        "drop_compliance_method": "cursor_5param",
+    }
+
+
+def evaluate_drop_lozo(
+    calib: dict[str, Any],
+    drop_pairs: list[dict[str, Any]],
+    pass_radius_px: float = 11.0,
+) -> dict[str, Any]:
+    """Evaluate Leave-One-Zone-Out generalization of the 5-parameter Formula F4 fit vs current `calib`."""
+    def _zone_key(rec: dict[str, Any]) -> tuple[int, int]:
+        if "target" in rec:
+            return (int(round(float(rec["target"][0]))), int(round(float(rec["target"][1]))))
+        return (int(round(float(rec["x"]))), int(round(float(rec["y"]))))
+
+    zones = sorted({_zone_key(r) for r in drop_pairs})
+    if len(zones) < 2:
+        raise ValueError(f"Need at least 2 unique target zones for LOZO evaluation, got {len(zones)}")
+
+    cur_kin = SO101Kinematics3D(calib)
+    cur_errs: list[float] = []
+    lozo_errs: list[float] = []
+    for z in zones:
+        train = [r for r in drop_pairs if _zone_key(r) != z]
+        test = [r for r in drop_pairs if _zone_key(r) == z]
+        if len(train) < 4:
+            raise ValueError(f"Insufficient training pairs ({len(train)}) when holding out zone {z}")
+        sdm_z, _ = fit_cursor_drop_compliance(calib, train)
+        c_z = dict(calib)
+        c_z["servo_drop_model"] = sdm_z
+        k_z = SO101Kinematics3D(c_z)
+        for r in test:
+            t_h = float(calib["h_left_mm"] if r["button"] == "left" else calib["h_right_mm"])
+            obs_dx, obs_dy = float(r["drop_dx_px"]), float(r["drop_dy_px"])
+            pc_x, pc_y = cur_kin.predict_drop_shift_px(r["hover_joints"], target_h_mm=t_h)
+            pz_x, pz_y = k_z.predict_drop_shift_px(r["hover_joints"], target_h_mm=t_h)
+            cur_errs.append(math.hypot(obs_dx - pc_x, obs_dy - pc_y))
+            lozo_errs.append(math.hypot(obs_dx - pz_x, obs_dy - pz_y))
+
+    n = len(lozo_errs)
+    return {
+        "n_pairs": n,
+        "n_zones": len(zones),
+        "cur_mean_px": round(float(np.mean(cur_errs)), 2),
+        "cur_median_px": round(float(np.median(cur_errs)), 2),
+        "cur_pass_rate": round(float(sum(e <= pass_radius_px for e in cur_errs) / n), 4),
+        "lozo_mean_px": round(float(np.mean(lozo_errs)), 2),
+        "lozo_median_px": round(float(np.median(lozo_errs)), 2),
+        "lozo_pass_rate": round(float(sum(e <= pass_radius_px for e in lozo_errs) / n), 4),
     }
 
 
@@ -582,7 +630,7 @@ def fit_lift_compliance(
     calib: dict[str, Any],
     lift_obs: list[dict[str, Any]],
 ) -> tuple[dict[str, float], dict[str, Any]]:
-    """Fit universal 3-joint upward lift efficiencies (g_L, g_E, g_W) via pure 3D FK from measured release lifts."""
+    """Fit universal 3-joint upward lift efficiencies (g_L, g_E, g_W) via pure 3D FK and optional encoder readback."""
     from scipy.optimize import least_squares
 
     if len(lift_obs) < 6:
@@ -603,6 +651,11 @@ def fit_lift_compliance(
             res.append((h1 - h0) - float(obs["dh_meas"]))
             if obs["dsy_meas"] is not None:
                 res.append(((sy1 - sy0) - float(obs["dsy_meas"])) / 15.0)
+            rj = obs.get("rel_joints")
+            if rj is not None:
+                res.append(((float(rj["shoulder_lift"]) - float(tj["shoulder_lift"])) - float(g[0]) * float(obs["dL_cmd"])) / 3.0)
+                res.append(((float(rj["elbow_flex"]) - float(tj["elbow_flex"])) - float(g[1]) * float(obs["dE_cmd"])) / 3.0)
+                res.append(((float(rj["wrist_flex"]) - float(tj["wrist_flex"])) - float(g[2]) * float(obs["dW_cmd"])) / 3.0)
         return np.array(res, dtype=np.float64)
 
     sol = least_squares(

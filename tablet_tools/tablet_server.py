@@ -561,7 +561,10 @@ class TabletController:
                 # FORMULA F6 (Cosine Interpolation): smooth synchronous upward release along Formula F5 trajectory
                 move_smooth(self.follower, rel_j, duration_s=float(mp["release_duration_s"]), hz=50.0)
                 self._last_cmd = {j: float(rel_j[j]) for j in ARM_JOINTS}
-                _log_stage("s6_rel", get_cursor_pos(), kin3d.joints_to_height_mm(self._read_joints()), is_pen_down())
+                rel_joints = self._read_joints()
+                record["cmd_rel_joints"] = rel_j
+                record["rel_joints"] = rel_joints
+                _log_stage("s6_rel", get_cursor_pos(), kin3d.joints_to_height_mm(rel_joints), is_pen_down())
                 time.sleep(float(mp["release_post_settle_s"]))
                 rb_rel = self._read_joints()
                 h_rel_now = kin3d.joints_to_height_mm(rb_rel)

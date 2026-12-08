@@ -15,7 +15,8 @@ Every autonomous arm command in `/click` and `/home` is computed exclusively fro
 | `tablet_tools/tablet_control.py` | Cosine-blended trajectory interpolation (**F6**, `move_smooth`) and Windows cursor / button-state readers. |
 | `tablet_tools/kinematics_3d_calib.json` | Single source of truth for calibrated arm geometry, tablet plane vectors, target heights (`h_left_mm`, `h_right_mm`, `h_hover_mm`, `h_release_mm`, `h_clear_mm`, `h_travel_mm`), 3D home coordinate (`home_screen_xyz`), learned `servo_drop_model` & `servo_lift_model`, and `motion_params`. |
 | `tablet_tools/calib_3d_samples.json` | Zero-force manual 3D touch samples used to fit link/plane geometry. |
-| `tablet_tools/manual_calibrate_3d.py` | Interactive hands-free 9-dot calibration and human demonstration fitter. |
+| `tablet_tools/manual_calibrate_3d.py` | Interactive hands-free 9-dot calibration and human demonstration fitter (Level 2 physical move recalibration). |
+| `tablet_tools/warmup_recalibrate.py` | Cross-session 9-zone warm-up check & LOZO-validated compliance recalibrator (Level 1 normal drift refit). |
 | `tablet_tools/test_ground.py` | Simulated full-screen OpenCV + Win32 Test Ground (`1285 x 1040`, port `8768`) that scores left/right click accuracy (`radius = 10`, pass `<= 11 px`), drag faults, wrong-button faults, and raw pointer events. |
 | `tablet_tools/vision_stream.py` | Multi-camera ring-buffer HTTP daemon (`127.0.0.1:8767`) for side-profile & screen video verification. |
 | `tablet_tools/rsi_log.md` | Authoritative `Declared Control Formulas (F0–F6)` spec and chronological hardware benchmark ledger. |
@@ -89,4 +90,7 @@ python tablet_tools/tablet_server.py
 
 # 3. Launch the standalone Test Ground simulator for safe benchmarking
 python tablet_tools/test_ground.py
+
+# 4. Run cross-session 9-zone warm-up readiness check (or --apply-refit on drift)
+python tablet_tools/warmup_recalibrate.py --check-only
 ```

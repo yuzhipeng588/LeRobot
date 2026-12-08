@@ -19,3 +19,5 @@ tablet_tools/*_demos.json
 tablet_tools/manual_demo_trace.json
 tablet_tools/demo_rclick.json
 tablet_tools/game_bg_*.png
+tablet_tools/kinematics_3d_calib.backup.json
+tablet_tools/warmup_results_*.json
