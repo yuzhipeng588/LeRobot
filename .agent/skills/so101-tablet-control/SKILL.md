@@ -44,6 +44,7 @@ Follow this zero-heuristic loop whenever given a general desktop or game clickin
    - If the setup has been idle across sessions or days, run **Level 1** (`warmup_recalibrate.py --check-only`) on Test Ground first.
 2. **Observe (Subagent Vision):**
    - Inspect `latest_screen.jpg` (from `GET :8767/snapshot`) with `read_file` to read the current screen state and locate the target control (e.g., reset button in the active tab, counter value).
+   - If an overlapping pop-up or sub-window obstructs the target control, do not immediately give up: visually locate a safe non-destructive area on the overlapping window (e.g., its title bar or blank area for a right-click dismiss in games that close dialogs on right-click, or its close button), dismiss it via `POST :8766/click`, take a fresh `/snapshot` to confirm the target is uncovered, and then proceed.
 3. **Map Target Coordinates (Subagent):**
    - Map the target's visual position in the OBS screen capture to the desktop screen coordinates consistent with the calibrated Test Ground mapping (`1285 × 1040` region). Never hardcode button coordinates in Python scripts.
 4. **Act (Pure-Formula Executor):**
