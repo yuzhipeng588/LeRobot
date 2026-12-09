@@ -16,7 +16,7 @@ Run all hardware services directly from this repository root (`LeRobot/`) so eve
   - Connects to `SO101Follower` (`port="COM4"`, `use_degrees=True`, `max_relative_target=15.0`).
   - Must run on the user's **active desktop session** (sandboxed sub-desktops block `GetCursorPos()` and hide OpenCV windows). Always reload in place via `POST /restart` (never kill/relaunch from an isolated subshell).
   - Autonomous endpoints: `POST /click` (`{"x", "y", "button"}`), `POST /home`, `POST /release`, `POST /launch_test_ground`, `GET /health`, `GET /state`.
-  - **Idle cool-down & auto-wake:** After `idle_release_s` (`20 s`) of inactivity—or whenever `POST /release` or normal server shutdown runs—the controller clears the tablet via Formula F5, lowers gently to the calibrated off-screen rest pose (`rest_screen_xyz`, Formula F2), and disables motor torque so motors stay cool and save energy. The next `/click` or `/home` re-enables arm torque cleanly while keeping `gripper` torque disabled.
+  - **Idle cool-down & auto-wake:** After `idle_release_s` (`20 s`) of inactivity—or whenever `POST /release` or normal server shutdown runs—the controller clears the tablet via Formula F5, folds smoothly up and backward to the calibrated behind-tablet rest pose (`rest_screen_xyz` + `rest_vsum_deg`, Formula F1+F2), and disables motor torque so motors stay cool without ever dropping the arm onto the tablet. The next `/click` or `/home` re-enables arm torque cleanly while keeping `gripper` torque disabled.
   - Manual teleop passthroughs (`/send_joints`, `/move_joints`) are strictly isolated and never invoked by `/click` or `/home`.
 - **Vision Streamer (`tablet_tools/vision_stream.py`, `http://127.0.0.1:8767`):** Passive frame/video streamer serving live desktop snapshots (`GET /snapshot` -> `latest_screen.jpg` + `latest_cam2.jpg`), 3-camera `.mp4` verification recordings (`GET /save_video`), and raw frame diffs (`GET /diff`). Restart this daemon if `latest_screen.jpg` turns black after a Windows lock/unlock while OBS Virtual Camera is running.
 - **Test Ground (`tablet_tools/test_ground.py`, `http://127.0.0.1:8768`):** Simulated `1285 × 1040` scorer (`radius = 10`, pass `<= 11 px`) tracking accuracy, drag faults, wrong-button faults, and raw pointer events.
@@ -46,12 +46,15 @@ Follow this zero-heuristic loop whenever given a general desktop or game clickin
    - Inspect `latest_screen.jpg` (from `GET :8767/snapshot`) with `read_file` to read the current screen state and locate the target control (e.g., reset button in the active tab, counter value).
    - If an overlapping pop-up or sub-window obstructs the target control, do not immediately give up: visually locate a safe non-destructive area on the overlapping window (e.g., its title bar or blank area for a right-click dismiss in games that close dialogs on right-click, or its close button), dismiss it via `POST :8766/click`, take a fresh `/snapshot` to confirm the target is uncovered, and then proceed.
 3. **Map Target Coordinates (Subagent):**
-   - Map the target's visual position in the OBS screen capture to the desktop screen coordinates consistent with the calibrated Test Ground mapping (`1285 × 1040` region). Never hardcode button coordinates in Python scripts.
+   - **NEVER cache or reuse `(x, y)` coordinates across cycles.** Always locate and re-measure the target control fresh from the newest `latest_screen.jpg` on every single click or scheduled cycle (windows and pop-ups shift if bumped or dragged!).
+   - Map the target's visual position `(ix, iy)` in the OBS screen capture (`1280 × 720` when OBS runs at `1920 × 1080`, so `(sx, sy) = (round(ix * 1.5), round(iy * 1.5))`) into the calibrated desktop / `1285 × 1040` Test Ground coordinate space. Never hardcode button coordinates in Python scripts.
 4. **Act (Pure-Formula Executor):**
    - Send `POST http://127.0.0.1:8766/click` with ONLY `{"x": <x>, "y": <y>, "button": "left"|"right"}`.
-5. **Verify & Decide (Subagent Vision):**
-   - Request a fresh `GET :8767/snapshot` (or `GET :8767/save_video?seconds=...`) and inspect via `read_file` to confirm both clean stylus execution and the expected on-screen result (e.g., counter updated to `30`).
-   - If the click missed or the UI state did not update, adjust `(x, y)` from the visual evidence and retry cleanly; once verified, finish (or wait for the next interval).
+5. **Verify & Decide (Subagent Vision — Mandatory Snapshot + Video):**
+   - Request **BOTH** a fresh `GET :8767/snapshot` **AND** the recorded video clip (`GET :8767/save_video?seconds=25&out=...`) after **every click** (including every recurring cycle), and inspect both via `read_file` to confirm:
+     1. Clean vertical tap with zero drag, zero bump/shift of UI panels, and clean release/rest.
+     2. The expected on-screen result actually happened (e.g., panel dismissed, counter updated to `30`, new dialog opened).
+   - If the click dragged, shifted the window, or missed, inspect the fresh snapshot + video to diagnose why, locate the target fresh from the new snapshot, adjust, and retry cleanly before continuing.
 6. **Release & Cool-Down:**
    - Call `POST http://127.0.0.1:8766/release` (or let `idle_release_s` trigger after `20 s`) so the arm parks off-screen and disables motor torque between tasks or recurring intervals.
 

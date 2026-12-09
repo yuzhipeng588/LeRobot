@@ -2,7 +2,7 @@
   "schema_version": 2,
   "model_version": 7,
   "calib_session_id": "leader_20261207_171149",
-  "updated_at": "2026-12-08T01:30:32",
+  "updated_at": "2026-12-08T19:56:04",
   "L1_mm": 115.99,
   "L2_mm": 134.9,
   "r0_mm": 38.8,
@@ -87,10 +87,11 @@
     70.0
   ],
   "rest_screen_xyz": [
-    550.0,
-    1180.0,
-    12.0
+    450.3,
+    2226.9,
+    237.7
   ],
+  "rest_vsum_deg": -96.0,
   "motion_params": {
     "sweep_lead_x_px": 220.0,
     "sweep_lead_y_px": 140.0,
@@ -103,7 +104,7 @@
     "sweep_glide_settle_s": 0.18,
     "hover_gain": 0.65,
     "hover_tol_px": 3.5,
-    "hover_max_steps": 9,
+    "hover_max_steps": 12,
     "hover_aim_refresh_mm": 0.5,
     "hover_abort_err_px": 35.0,
     "hover_h_min_mm": 5.0,
@@ -114,12 +115,12 @@
     "hover_h_max_mm": 22.0,
     "hover_h_oob_min_mm": 12.0,
     "acq_h_min_mm": 6.0,
-    "acq_h_max_enc_mm": 13.5,
+    "acq_h_max_enc_mm": 10.5,
     "acq_max_dist_px": 260.0,
     "drop_pred_clamp_x_px": 45.0,
     "drop_pred_clamp_y_px": 68.0,
-    "left_drop_duration_s": 0.16,
-    "left_settle_s": 0.02,
+    "left_drop_duration_s": 0.17,
+    "left_settle_s": 0.05,
     "right_drop_duration_s": 0.17,
     "right_hold_s": 2.5,
     "right_pre_pause_s": 0.65,
@@ -131,7 +132,7 @@
     "max_lift_cmd_deg": 24.0,
     "hover_h_ceil_mm": 8.8,
     "hover_h_ceil_min_cmd_mm": 12.0,
-    "hover_h_ceil_max_trims": 3,
+    "hover_h_ceil_max_trims": 6,
     "droop_clamp_shoulder_deg": [
       0.0,
       9.0

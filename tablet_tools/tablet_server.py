@@ -80,9 +80,14 @@ class TabletController:
         return kin3d.screen_to_joints(float(hx), float(hy), h_mm=float(hz_mm))
 
     def _rest_joints(self, kin3d: SO101Kinematics3D) -> dict[str, float]:
-        # FORMULA F2 (3D IK): q_rest = screen_to_joints(rx, ry, rz_mm) from calibrated rest_screen_xyz
+        # FORMULA F1 (3D Screen-to-XYZ) + F2 (3D IK with calibrated rest pitch sum):
+        #   q_rest = inverse_kinematics_mm(screen_to_xyz_mm(rx, ry, rz_mm), vsum_override=rest_vsum_deg)
         rx, ry, rz_mm = kin3d.p["rest_screen_xyz"]
-        return kin3d.screen_to_joints(float(rx), float(ry), h_mm=float(rz_mm))
+        vsum_rest = float(kin3d.p["rest_vsum_deg"])
+        return kin3d.inverse_kinematics_mm(
+            kin3d.screen_to_xyz_mm(float(rx), float(ry), h_mm=float(rz_mm)),
+            vsum_override=vsum_rest,
+        )
 
     def _ensure_torque_on(self) -> None:
         if not self._torque_enabled:
@@ -196,9 +201,9 @@ class TabletController:
             # FORMULA F5 (3D Differential Vertical IK + Learned Inverse Upward Compliance) + F6: lift clear before resting
             up_j = kin3d.compensated_vertical_lift_joints(rb_cur, dh_mm=h_clear_mm - h_cur)
             self._move_chunked(up_j, duration_s=0.35, hz=25.0)
-        # FORMULA F2 (3D IK) + F6 (Cosine Interpolation): move gently to calibrated low off-screen rest pose
+        # FORMULA F1 + F2 (3D IK) + F6 (Cosine Interpolation): fold gently to calibrated behind-tablet rest pose
         rest_j = self._rest_joints(kin3d)
-        self._move_chunked(rest_j, duration_s=0.65, hz=25.0)
+        self._move_chunked(rest_j, duration_s=1.0, hz=25.0)
         time.sleep(0.15)
         self.follower.bus.disable_torque(ARM_JOINTS)
         self.follower.bus.disable_torque(["gripper"])

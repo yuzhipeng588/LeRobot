@@ -370,7 +370,7 @@ Every autonomous arm command in `tablet_tools/tablet_server.py` (`/click` and `/
    - $P(s_x, s_y, h) = \mathbf{p}_0 + s_x\mathbf{u} + s_y\mathbf{v} + h\hat{\mathbf{n}}$.
 3. **Formula F2 (`inverse_kinematics_mm` & `screen_to_joints`):**
    - Closed-form cylindrical shoulder pan + 2-link Law of Cosines + constant vertical pitch sum $q_W = v_{\text{sum}} - (q_L + q_E)$.
-   - Used for home pose (`home_screen_xyz`), low off-screen rest pose (`rest_screen_xyz` on `/release` and `idle_release_s` cool-down), high travel (`h_travel_mm`), top-down cursor acquisition (`h_hover_mm`), safety-floor lifts, calibrated ceiling trim (`while ceil_trims < hover_h_ceil_max_trims and (h_mm - h_step) >= hover_h_ceil_min_cmd_mm and h_enc > hover_h_ceil_mm`), and unidirectional approach sweeps (`_sweep_to` with `sweep_lead_x_px`, `sweep_lead_y_px`, `sweep_clearance_mm`).
+   - Used for home pose (`home_screen_xyz`), behind-tablet folded rest pose (`rest_screen_xyz` + `rest_vsum_deg` via Formula F1+F2 on `/release` and `idle_release_s` cool-down), high travel (`h_travel_mm`), top-down cursor acquisition (`h_hover_mm`), safety-floor lifts, calibrated ceiling trim (`while ceil_trims < hover_h_ceil_max_trims and (h_mm - h_step) >= hover_h_ceil_min_cmd_mm and h_enc > hover_h_ceil_mm`), and unidirectional approach sweeps (`_sweep_to` with `sweep_lead_x_px`, `sweep_lead_y_px`, `sweep_clearance_mm`).
 4. **Formula F3 (`vertical_drop_joints`):**
    - $\mathbf{x}_{\text{cur}} = \text{FK}(\mathbf{q}_{\text{rb}})$, $v_{\text{sum,cur}} = q_L + q_E + q_W$, $\Delta z = \text{clip}(h_{\text{target}} - h_{\text{cur}}, -14, 26)$.
    - $\mathbf{q}_{\text{dst}}[j] = \mathbf{q}_{\text{rb}}[j] + \big[\text{IK}(\mathbf{x}_{\text{cur}} + \Delta z\hat{\mathbf{z}} + \Delta x\hat{\mathbf{u}} + \Delta y\hat{\mathbf{v}}, v_{\text{sum,cur}})[j] - \text{IK}(\mathbf{x}_{\text{cur}}, v_{\text{sum,cur}})[j]\big]$.
@@ -379,7 +379,7 @@ Every autonomous arm command in `tablet_tools/tablet_server.py` (`/click` and `/
    - Universal 5-parameter learned downward compliance (`servo_drop_model`): $\Delta q_{\text{act},j} = g_{\text{drop},j}\Delta q_{\text{cmd},j}$ for `(shoulder_lift, wrist_flex)`, $\text{sign}(\Delta q_{\text{cmd},E})\max(0, g_{\text{drop},E}|\Delta q_{\text{cmd},E}| - d_E)$ for `elbow_flex`, and $q_{\text{pan,act}} = q_{\text{pan,hov}} + k_{\text{pan}}\,\Delta q_{\text{cmd},L}\,\sin(\text{rad}(q_{\text{pan,hov}} + d_{\text{pan}}))$ for `shoulder_pan_coupling`, projected via F0 + F1 to shift hover aim $(x_{\text{aim}}, y_{\text{aim}}) = (t_x - \Delta x_{\text{pred}}, t_y - \Delta y_{\text{pred}})$ linearly with `hover_gain`.
 6. **Formula F5 (`compensated_vertical_lift_joints`):**
    - Geometric pure-vertical target $\mathbf{q}_{\text{geo}} = \text{F3}(\mathbf{q}_{\text{start}}, h_{\text{start}} + \Delta h)$.
-   - Learned upward motor efficiencies `servo_lift_model` (`shoulder_lift=0.28`, `elbow_flex=0.26`, `wrist_flex=0.95` fitted on `0.19 s` release lifts) + calibrated scalar envelope `max_lift_cmd_deg`:
+   - Learned upward motor efficiencies `servo_lift_model` (loaded directly from `kinematics_3d_calib.json`, fitted on `0.19 s` encoder release lifts) + calibrated scalar envelope `max_lift_cmd_deg`:
      $$\Delta q_{\text{raw}}[j] = \frac{g_L}{g_j}(q_{\text{geo}}[j] - q_{\text{start}}[j]) - \mathbb{I}[j=\text{shoulder\_lift}]\cdot\delta_{\text{shoulder}}$$
      $$s = \min\!\Big(1.0,\ \frac{\text{max\_lift\_cmd\_deg}}{\max_k |\Delta q_{\text{raw}}[k]|}\Big), \qquad \mathbf{q}_{\text{rel}}[j] = q_{\text{start}}[j] + s\cdot\Delta q_{\text{raw}}[j]$$
    - Used for **ALL** upward vertical lifts (`up_pre`, `s6_rel` with `h_release_mm`, `up_j` with `h_clear_mm`, `/release` clear lift, and `finally:` `up_fin` with `h_clear_mm`), keeping physical upward joint velocity strictly collinear with pure 3D vertical lift (zero wrist dive during retract, zero XY release drag, and zero single-joint servo clamping).
@@ -426,3 +426,22 @@ Every autonomous arm command in `tablet_tools/tablet_server.py` (`/click` and `/
   - Screen 2 misses were borderline (`#6 Mid-Right` `14.4 px`, `#7 Bottom-Left` `12.8 px`, `#9 Bottom-Right` `14.4 px` against `radius = 10`, where `#9` ran out of hover steps after a late height-guard lift while Formula F4 drop prediction stayed within `2.5 px`).
   - Offline LOZO cross-validation check (`warmup_recalibrate.py --apply-refit --dry-run`) confirmed existing `kinematics_3d_calib.json` outperformed refitting (`cur_mean_px = 7.21` vs `lozo_mean_px = 7.83`), so calibration was cleanly kept unchanged.
 - **Video & Automatic Cool-Down Verification:** Visually inspected `warmup_live_check.mp4` (`127` frames @ `3.0 fps`) via `read_file`: confirmed smooth unhurried wake-up from the parked resting pose behind the tablet, light vertical touches, crisp straight-up releases, and automatic return to relaxed motor power-off (`torque_enabled: false`, `shoulder_lift = -103.648°`).
+
+
+---
+
+## Run 31 — Safe Behind-Tablet Park, Left-Settle & Hover-Envelope Tune, and Live Game Task — 2026-12-08
+
+- **Behind-Tablet Safe Rest Pose (`tablet_tools/kinematics_3d_calib.json` & `tablet_tools/tablet_server.py`):**
+  - Replaced the low front-edge rest target (`[550.0, 1180.0, 12.0]`) with a pure Formula F1+F2 behind-tablet folded rest (`rest_screen_xyz: [450.3, 2226.9, 237.7]`, `rest_vsum_deg: -96.0`, `duration_s: 1.0`). Verified visually (`verify_safe_rest.mp4`, `task_step3_release_final.mp4`) that releasing folds smoothly backward behind the tablet with zero drop onto the surface and `torque_enabled: false`.
+- **Left-Settle & Bottom-Right Hover Envelope Tuning (`tablet_tools/kinematics_3d_calib.json`):**
+  - Updated `left_drop_duration_s: 0.17`, `left_settle_s: 0.05` (preventing mid-motion positive `s5_h` on left touches), plus `acq_h_max_enc_mm: 10.5`, `hover_h_ceil_max_trims: 6`, `hover_max_steps: 12` (eliminating bottom-right Wacom hover dropouts while keeping `h_hover_mm: 24.0` and `servo_lift_model: {0.28, 0.26, 0.95}`).
+- **Pre-Demo Audit Gate (`formula-auditor`):** **`AUDIT PASS`**.
+- **Test Ground 9-Zone Cold Verification (`warmup_final_verify.json`, `warmup_final_verify.mp4`):**
+  - **`8 / 9 PASSED (88.9%)`**, **`0` drag faults**, **`0` wrong-button faults**, **`0` aborts**, **`median_err_px = 6.4`**, **`verdict = READY`** (`#9 Bottom-Right` passed at `5.0 px`, `s5_h = -0.50 mm`, `s6_h = 9.08 mm`).
+- **Live Two-Step Game Task (`Cancel and Restart Auto-Battle Operator`):**
+  - Dismissed an overlapping stall pop-up cleanly via title-bar right-click (`480, 329`).
+  - **Action 1 (`取消` left-click at `321, 725`):** Landed `[326, 725]` (`5.0 px`, `s5_h = -0.22 mm`, `0` drag) and closed `自动战斗` cleanly (`task_step1_cancel_v2_retry.mp4`).
+  - **Action 2 (Second-row `F4` right-click at `1067, 966` & `1068, 966`):** Both right-clicks converged (`0` dropouts) and landed squarely inside the crossed-swords icon (`[1059, 965]` and `[1057, 962]`, `s5_h = -0.73 / -0.67 mm`, `s6_h = 11.5–11.7 mm`, `0` drag, hover tooltip visible in `task_step2_f4_final.mp4`), though the game client did not re-open `自动战斗` in that state.
+  - **Action 3:** Clean behind-tablet park & release (`torque_enabled: false`, `task_step3_release_final.mp4`).
+- **Cross-Session Skill (`SKILL.md`):** Added safe overlapping-window dismissal, banned reusing cached coordinates across cycles (must re-locate targets fresh from each new snapshot), and made post-click snapshot + recorded video inspection mandatory on every click.
