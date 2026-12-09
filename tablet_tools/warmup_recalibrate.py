@@ -158,7 +158,7 @@ def run_live_grid9() -> dict[str, Any]:
         except Exception:
             pass
         try:
-            _post_json(f"{SERVER_URL}/home", {}, timeout=15.0)
+            _post_json(f"{SERVER_URL}/release", {}, timeout=15.0)
         except Exception:
             pass
     return {"screen1": s1, "screen2": s2}
@@ -386,6 +386,8 @@ def main() -> int:
         time.sleep(4.5)
         h_after = _get_json(f"{SERVER_URL}/health", timeout=5.0)
         print("Post-restart /health:", h_after)
+        _post_json(f"{SERVER_URL}/release", {}, timeout=15.0)
+        print("Released arm cleanly after reload.")
     return 0
 
 

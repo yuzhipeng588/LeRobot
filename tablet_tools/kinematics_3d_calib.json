@@ -86,6 +86,11 @@
     50.0,
     70.0
   ],
+  "rest_screen_xyz": [
+    550.0,
+    1180.0,
+    12.0
+  ],
   "motion_params": {
     "sweep_lead_x_px": 220.0,
     "sweep_lead_y_px": 140.0,
@@ -122,6 +127,7 @@
     "right_hop_h_mm": 2.5,
     "release_duration_s": 0.19,
     "release_post_settle_s": 0.12,
+    "idle_release_s": 20.0,
     "max_lift_cmd_deg": 24.0,
     "hover_h_ceil_mm": 8.8,
     "hover_h_ceil_min_cmd_mm": 12.0,

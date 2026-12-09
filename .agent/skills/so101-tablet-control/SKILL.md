@@ -15,7 +15,8 @@ Run all hardware services directly from this repository root (`LeRobot/`) so eve
   ```
   - Connects to `SO101Follower` (`port="COM4"`, `use_degrees=True`, `max_relative_target=15.0`).
   - Must run on the user's **active desktop session** (sandboxed sub-desktops block `GetCursorPos()` and hide OpenCV windows). Always reload in place via `POST /restart` (never kill/relaunch from an isolated subshell).
-  - Autonomous endpoints: `POST /click` (`{"x", "y", "button"}`), `POST /home`, `POST /launch_test_ground`, `GET /health`, `GET /state`.
+  - Autonomous endpoints: `POST /click` (`{"x", "y", "button"}`), `POST /home`, `POST /release`, `POST /launch_test_ground`, `GET /health`, `GET /state`.
+  - **Idle cool-down & auto-wake:** After `idle_release_s` (`20 s`) of inactivity—or whenever `POST /release` or normal server shutdown runs—the controller clears the tablet via Formula F5, lowers gently to the calibrated off-screen rest pose (`rest_screen_xyz`, Formula F2), and disables motor torque so motors stay cool and save energy. The next `/click` or `/home` re-enables arm torque cleanly while keeping `gripper` torque disabled.
   - Manual teleop passthroughs (`/send_joints`, `/move_joints`) are strictly isolated and never invoked by `/click` or `/home`.
 - **Vision Streamer (`tablet_tools/vision_stream.py`, `http://127.0.0.1:8767`):** Exports 3-camera `.mp4` verification recordings (`GET /save_video`).
 - **Test Ground (`tablet_tools/test_ground.py`, `http://127.0.0.1:8768`):** Simulated `1285 × 1040` scorer (`radius = 10`, pass `<= 11 px`) tracking accuracy, drag faults, wrong-button faults, and raw pointer events.
@@ -60,6 +61,6 @@ Use if the tablet shifted, the pen was re-taped, or `warmup_recalibrate.py` repo
 ## Hard Safety Invariants (NEVER Violate)
 1. **NEVER command or enable `gripper` torque:** Keep `gripper` torque disabled at all times.
 2. **NEVER click inside a live production game window during testing/calibration:** Use `test_ground.py` (`:8768`) exclusively.
-3. **Always lift & park via pure 3D formulas:** Use **Formula F5** clear lifts (`h_clear_mm`) and **Formula F2** home parking (`home_screen_xyz`), leaving `pen_down: false`.
+3. **Always lift, park, & release motor torque when idle:** Use **Formula F5** clear lifts (`h_clear_mm`) and **Formula F2** home/rest parking (`home_screen_xyz` / `rest_screen_xyz`), leaving `pen_down: false` and calling `POST /release` (or letting `idle_release_s` trigger) after tasks so motors are not held energized indefinitely.
 4. **Enforce safety bounds:** Touch targets remain clamped within `touch_h_safety_bounds_mm` and gated by live non-stale cursor readback.
 5. **Keep runtime artifacts untracked:** Never commit click logs, backup calibration files, webcam frames, game backgrounds, or `.mp4` clips.

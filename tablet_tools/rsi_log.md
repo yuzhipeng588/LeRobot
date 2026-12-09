@@ -370,7 +370,7 @@ Every autonomous arm command in `C:\Users\zhipe\lerobot\tablet_tools\tablet_serv
    - $P(s_x, s_y, h) = \mathbf{p}_0 + s_x\mathbf{u} + s_y\mathbf{v} + h\hat{\mathbf{n}}$.
 3. **Formula F2 (`inverse_kinematics_mm` & `screen_to_joints`):**
    - Closed-form cylindrical shoulder pan + 2-link Law of Cosines + constant vertical pitch sum $q_W = v_{\text{sum}} - (q_L + q_E)$.
-   - Used for home pose (`home_screen_xyz`), high travel (`h_travel_mm`), top-down cursor acquisition (`h_hover_mm`), safety-floor lifts, calibrated ceiling trim (`while ceil_trims < hover_h_ceil_max_trims and (h_mm - h_step) >= hover_h_ceil_min_cmd_mm and h_enc > hover_h_ceil_mm`), and unidirectional approach sweeps (`_sweep_to` with `sweep_lead_x_px`, `sweep_lead_y_px`, `sweep_clearance_mm`).
+   - Used for home pose (`home_screen_xyz`), low off-screen rest pose (`rest_screen_xyz` on `/release` and `idle_release_s` cool-down), high travel (`h_travel_mm`), top-down cursor acquisition (`h_hover_mm`), safety-floor lifts, calibrated ceiling trim (`while ceil_trims < hover_h_ceil_max_trims and (h_mm - h_step) >= hover_h_ceil_min_cmd_mm and h_enc > hover_h_ceil_mm`), and unidirectional approach sweeps (`_sweep_to` with `sweep_lead_x_px`, `sweep_lead_y_px`, `sweep_clearance_mm`).
 4. **Formula F3 (`vertical_drop_joints`):**
    - $\mathbf{x}_{\text{cur}} = \text{FK}(\mathbf{q}_{\text{rb}})$, $v_{\text{sum,cur}} = q_L + q_E + q_W$, $\Delta z = \text{clip}(h_{\text{target}} - h_{\text{cur}}, -14, 26)$.
    - $\mathbf{q}_{\text{dst}}[j] = \mathbf{q}_{\text{rb}}[j] + \big[\text{IK}(\mathbf{x}_{\text{cur}} + \Delta z\hat{\mathbf{z}} + \Delta x\hat{\mathbf{u}} + \Delta y\hat{\mathbf{v}}, v_{\text{sum,cur}})[j] - \text{IK}(\mathbf{x}_{\text{cur}}, v_{\text{sum,cur}})[j]\big]$.
@@ -382,7 +382,7 @@ Every autonomous arm command in `C:\Users\zhipe\lerobot\tablet_tools\tablet_serv
    - Learned upward motor efficiencies `servo_lift_model` (`shoulder_lift=0.28`, `elbow_flex=0.26`, `wrist_flex=0.95` fitted on `0.19 s` release lifts) + calibrated scalar envelope `max_lift_cmd_deg`:
      $$\Delta q_{\text{raw}}[j] = \frac{g_L}{g_j}(q_{\text{geo}}[j] - q_{\text{start}}[j]) - \mathbb{I}[j=\text{shoulder\_lift}]\cdot\delta_{\text{shoulder}}$$
      $$s = \min\!\Big(1.0,\ \frac{\text{max\_lift\_cmd\_deg}}{\max_k |\Delta q_{\text{raw}}[k]|}\Big), \qquad \mathbf{q}_{\text{rel}}[j] = q_{\text{start}}[j] + s\cdot\Delta q_{\text{raw}}[j]$$
-   - Used for **ALL** upward vertical lifts (`up_pre`, `s6_rel` with `h_release_mm`, `up_j` with `h_clear_mm`, and `finally:` `up_fin` with `h_clear_mm`), keeping physical upward joint velocity strictly collinear with pure 3D vertical lift (zero wrist dive during retract, zero XY release drag, and zero single-joint servo clamping).
+   - Used for **ALL** upward vertical lifts (`up_pre`, `s6_rel` with `h_release_mm`, `up_j` with `h_clear_mm`, `/release` clear lift, and `finally:` `up_fin` with `h_clear_mm`), keeping physical upward joint velocity strictly collinear with pure 3D vertical lift (zero wrist dive during retract, zero XY release drag, and zero single-joint servo clamping).
 7. **Formula F6 (Cosine Trajectory Interpolation — `move_smooth`, `_move_chunked`, `_move_from_cmd`):**
    - $\mathbf{q}(i) = \mathbf{q}_{\text{start}} + \tfrac{1}{2}\big(1 - \cos(\tfrac{\pi i}{N})\big)(\mathbf{q}_{\text{target}} - \mathbf{q}_{\text{start}})$.
 - **Manual Endpoints Only:** `/send_joints` (`send_joints_step`) and `/move_joints` (`move_joints_safe`) are manual teleop passthrough endpoints and are NEVER called by `/click` or `/home`.

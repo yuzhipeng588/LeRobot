@@ -21,8 +21,9 @@ Every autonomous arm command in `/click` and `/home` is derived strictly from cl
    - Because servos droop slightly under gravity/load during a fast vertical drop, `predict_actual_drop_joints` (**F4**) predicts physical post-drop angles using 5 fitted universal constants (`shoulder_lift`, `elbow_flex` gain + deadband, `wrist_flex`, and elastic `shoulder_pan_coupling = 0.0316 * dL_cmd * sin(psi)`), projecting hover aim back via F0+F1 (`87.5%` Leave-One-Zone-Out across 48 registered clicks).
 4. **Ratio-Matched Inverse-Compliance Vertical Release Lift (Formula F5):**
    - Uncompensated upward vertical moves cause wrist-pitch diving into the glass or stalling at extended bottom reach. `compensated_vertical_lift_joints` (**F5**) scales each joint's upward delta inversely by its learned tracking efficiency (`servo_lift_model`) with a uniform scalar envelope (`max_lift_cmd_deg = 24.0`), keeping physical velocity collinear with straight-up `-Z -> +Z` lift (`6.76–11.89 mm` clearance, **0 drags across all 9 zones**).
-5. **Cosine Trajectory Blending (Formula F6) & Mandatory Pre-Demo Audit:**
+5. **Cosine Trajectory Blending (Formula F6), Idle Motor Release, & Pre-Demo Audit:**
    - Every multi-tick motion (`move_smooth`, `_move_chunked`, `_move_from_cmd`) follows cosine easing (**F6**).
+   - After `idle_release_s` (`20 s`) of inactivity—or via `POST /release` or clean server shutdown—the arm clears the tablet via **F5**, lowers gently to its calibrated off-screen rest pose (`rest_screen_xyz` via **F2**), and disables motor torque so motors stay cool and save power (re-enabling cleanly on the next command).
    - Before any Test Ground demo, a lightweight read-only **Formula Auditor** check verifies that every autonomous command matches Formulas F0–F6 and `rsi_log.md` 1:1 with zero hardcoded poses, heuristics, or `.get()` fallbacks.
 
 ---

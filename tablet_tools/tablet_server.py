@@ -55,6 +55,8 @@ class TabletController:
     def __init__(self) -> None:
         self.lock = threading.Lock()
         self._last_cmd: dict[str, float] | None = None
+        self._torque_enabled: bool = True
+        self._last_activity: float = time.time()
         cfg = SO101FollowerConfig(
             port="COM4",
             id="my_so101_follower",
@@ -76,6 +78,18 @@ class TabletController:
         # FORMULA F2 (3D IK): q_home = screen_to_joints(home_x, home_y, h_home_mm) from calibrated home_screen_xyz
         hx, hy, hz_mm = kin3d.p["home_screen_xyz"]
         return kin3d.screen_to_joints(float(hx), float(hy), h_mm=float(hz_mm))
+
+    def _rest_joints(self, kin3d: SO101Kinematics3D) -> dict[str, float]:
+        # FORMULA F2 (3D IK): q_rest = screen_to_joints(rx, ry, rz_mm) from calibrated rest_screen_xyz
+        rx, ry, rz_mm = kin3d.p["rest_screen_xyz"]
+        return kin3d.screen_to_joints(float(rx), float(ry), h_mm=float(rz_mm))
+
+    def _ensure_torque_on(self) -> None:
+        if not self._torque_enabled:
+            self.follower.bus.enable_torque(ARM_JOINTS)
+            self.follower.bus.disable_torque(["gripper"])
+            self._last_cmd = self._read_joints()
+            self._torque_enabled = True
 
     def _move_chunked(self, target: dict[str, float], duration_s: float = 0.40, hz: float = 25.0, max_chunk: float = 13.0) -> None:
         # FORMULA F6 (Cosine Trajectory Interpolation): q(i) = q_start + 0.5*(1 - cos(pi*i/steps))*(target - q_start)
@@ -147,6 +161,7 @@ class TabletController:
         with self.lock:
             return {
                 "ok": True,
+                "torque_enabled": self._torque_enabled,
                 "joints": self._read_joints(),
                 "cursor": get_cursor_pos(),
                 "pen_down": is_pen_down(),
@@ -156,26 +171,75 @@ class TabletController:
         with self.lock:
             if enabled:
                 self.follower.bus.enable_torque(ARM_JOINTS)
+                self._last_cmd = self._read_joints()
             else:
                 self.follower.bus.disable_torque(ARM_JOINTS)
             self.follower.bus.disable_torque(["gripper"])
+            self._torque_enabled = bool(enabled)
+            self._last_activity = time.time()
             return {
                 "ok": True,
-                "torque_enabled": bool(enabled),
+                "torque_enabled": self._torque_enabled,
                 "joints": self._read_joints(),
                 "cursor": get_cursor_pos(),
                 "pen_down": is_pen_down(),
             }
 
+    def _release_locked(self) -> None:
+        if not self._torque_enabled:
+            return
+        kin3d = SO101Kinematics3D.load(CALIB_3D_PATH)
+        h_clear_mm = float(kin3d.p["h_clear_mm"])
+        rb_cur = self._read_joints()
+        h_cur = kin3d.joints_to_height_mm(rb_cur)
+        if h_cur < h_clear_mm:
+            # FORMULA F5 (3D Differential Vertical IK + Learned Inverse Upward Compliance) + F6: lift clear before resting
+            up_j = kin3d.compensated_vertical_lift_joints(rb_cur, dh_mm=h_clear_mm - h_cur)
+            self._move_chunked(up_j, duration_s=0.35, hz=25.0)
+        # FORMULA F2 (3D IK) + F6 (Cosine Interpolation): move gently to calibrated low off-screen rest pose
+        rest_j = self._rest_joints(kin3d)
+        self._move_chunked(rest_j, duration_s=0.65, hz=25.0)
+        time.sleep(0.15)
+        self.follower.bus.disable_torque(ARM_JOINTS)
+        self.follower.bus.disable_torque(["gripper"])
+        self._torque_enabled = False
+        print("[tablet_server] Arm gently rested and motor torque disabled.")
+
+    def release(self) -> dict:
+        with self.lock:
+            self._release_locked()
+            return {
+                "ok": True,
+                "torque_enabled": self._torque_enabled,
+                "joints": self._read_joints(),
+                "cursor": get_cursor_pos(),
+                "pen_down": is_pen_down(),
+            }
+
+    def release_if_idle(self) -> None:
+        if not self._torque_enabled:
+            return
+        kin3d = SO101Kinematics3D.load(CALIB_3D_PATH)
+        idle_s = float(kin3d.p["motion_params"]["idle_release_s"])
+        if idle_s <= 0.0 or (time.time() - self._last_activity) < idle_s:
+            return
+        with self.lock:
+            if self._torque_enabled and (time.time() - self._last_activity) >= idle_s:
+                self._release_locked()
+
     def go_home(self) -> dict:
         with self.lock:
+            self._ensure_torque_on()
+            self._last_activity = time.time()
             kin3d = SO101Kinematics3D.load(CALIB_3D_PATH)
             # FORMULA F2 (3D IK) + F6 (Cosine Interpolation): return smoothly to calibrated 3D home pose
             home_j = self._home_joints(kin3d)
             self._move_chunked(home_j, duration_s=0.55, hz=25.0)
             self._last_cmd = {j: float(home_j[j]) for j in ARM_JOINTS}
+            self._last_activity = time.time()
             return {
                 "ok": True,
+                "torque_enabled": self._torque_enabled,
                 "joints": self._read_joints(),
                 "cursor": get_cursor_pos(),
                 "pen_down": is_pen_down(),
@@ -239,6 +303,8 @@ class TabletController:
         """Execute one pure 3D click using Formulas F1-F6 + learned JSON params, and ALWAYS return to F2 home pose."""
         t_start = time.time()
         with self.lock:
+            self._ensure_torque_on()
+            self._last_activity = time.time()
             tx = float(cmd["x"])
             ty = float(cmd["y"])
             button = cmd["button"]
@@ -602,14 +668,30 @@ class TabletController:
                         fh.write(json.dumps(record) + "\n")
                 except Exception as e:
                     print(f"[tablet_server] WARNING history write failed: {e}")
+                self._last_activity = time.time()
 
-    def close(self) -> None:
+    def close(self, release_arm: bool = True) -> None:
+        if release_arm:
+            try:
+                self.release()
+            except Exception as e:
+                print(f"[tablet_server] WARNING release on close failed: {e}")
         self.follower.disconnect()
 
 
 def main() -> None:
     ctrl = TabletController()
     restart_flag = {"requested": False}
+    stop_event = threading.Event()
+
+    def _idle_watcher() -> None:
+        while not stop_event.wait(2.0):
+            try:
+                ctrl.release_if_idle()
+            except Exception as e:
+                print(f"[tablet_server] WARNING idle release check failed: {e}")
+
+    threading.Thread(target=_idle_watcher, daemon=True).start()
 
     class Handler(BaseHTTPRequestHandler):
         protocol_version = "HTTP/1.1"
@@ -624,7 +706,7 @@ def main() -> None:
 
         def do_GET(self) -> None:
             if self.path == "/health":
-                self._send_json(200, {"ok": True, "cursor": get_cursor_pos(), "pen_down": is_pen_down()})
+                self._send_json(200, {"ok": True, "torque_enabled": ctrl._torque_enabled, "cursor": get_cursor_pos(), "pen_down": is_pen_down()})
             elif self.path == "/state":
                 self._send_json(200, ctrl.get_state())
             else:
@@ -641,6 +723,8 @@ def main() -> None:
                 threading.Thread(target=server.shutdown, daemon=True).start()
             elif self.path == "/set_torque":
                 self._send_json(200, ctrl.set_torque(bool(cmd["enabled"])))
+            elif self.path == "/release":
+                self._send_json(200, ctrl.release())
             elif self.path == "/home":
                 self._send_json(200, ctrl.go_home())
             elif self.path == "/send_joints":
@@ -666,8 +750,9 @@ def main() -> None:
     except KeyboardInterrupt:
         pass
     finally:
+        stop_event.set()
         server.server_close()
-        ctrl.close()
+        ctrl.close(release_arm=not restart_flag["requested"])
         if restart_flag["requested"]:
             print("[tablet_server] Restarting in-place...")
             time.sleep(0.8)

@@ -11,9 +11,9 @@ Every autonomous arm command in `/click` and `/home` is computed exclusively fro
 | Path | Purpose |
 | :--- | :--- |
 | `tablet_tools/kinematics_3d.py` | Closed-form 3D forward kinematics (**F0**), tablet plane projection (**F1**), inverse kinematics (**F2**), differential vertical drop (**F3**), 5-parameter downward servo drop + pan coupling compliance (**F4**), and ratio-matched inverse-compliance vertical lift (**F5**), plus compliance fitting helpers and standalone self-test. |
-| `tablet_tools/tablet_server.py` | Hardware executor HTTP server (`127.0.0.1:8766`). Executes `/click` and `/home` solely via Formulas F1–F6, reads calibrated parameters strictly, enforces torque/height/gripper safety guards, and logs every stage to `click_history.jsonl`. |
+| `tablet_tools/tablet_server.py` | Hardware executor HTTP server (`127.0.0.1:8766`). Executes `/click`, `/home`, and `/release` solely via Formulas F1–F6, auto-releases arm torque after `idle_release_s` (`20 s`) and on clean shutdown, auto-wakes on next command, and enforces safety guards. |
 | `tablet_tools/tablet_control.py` | Cosine-blended trajectory interpolation (**F6**, `move_smooth`) and Windows cursor / button-state readers. |
-| `tablet_tools/kinematics_3d_calib.json` | Single source of truth for calibrated arm geometry, tablet plane vectors, target heights (`h_left_mm`, `h_right_mm`, `h_hover_mm`, `h_release_mm`, `h_clear_mm`, `h_travel_mm`), 3D home coordinate (`home_screen_xyz`), learned `servo_drop_model` & `servo_lift_model`, and `motion_params`. |
+| `tablet_tools/kinematics_3d_calib.json` | Single source of truth for calibrated arm geometry, tablet plane vectors, target heights (`h_left_mm`, `h_right_mm`, `h_hover_mm`, `h_release_mm`, `h_clear_mm`, `h_travel_mm`), 3D home & low off-screen rest coordinates (`home_screen_xyz`, `rest_screen_xyz`), learned `servo_drop_model` & `servo_lift_model`, and `motion_params`. |
 | `tablet_tools/calib_3d_samples.json` | Zero-force manual 3D touch samples used to fit link/plane geometry. |
 | `tablet_tools/manual_calibrate_3d.py` | Interactive hands-free 9-dot calibration and human demonstration fitter (Level 2 physical move recalibration). |
 | `tablet_tools/warmup_recalibrate.py` | Cross-session 9-zone warm-up check & LOZO-validated compliance recalibrator (Level 1 normal drift refit). |
@@ -31,7 +31,7 @@ Full equations and symbol definitions live in [`tablet_tools/rsi_log.md`](tablet
 
 - **F0 (`forward_kinematics_mm`):** 3D pen-tip coordinates from cylindrical joint angles and calibrated link offsets.
 - **F1 (`screen_to_xyz_mm` / `xyz_to_screen`):** Exact affine + normal projection between `(sx, sy, h_mm)` screen pixels/millimeters and 3D desk coordinates.
-- **F2 (`inverse_kinematics_mm` / `screen_to_joints`):** Closed-form shoulder pan + 2-link Law of Cosines + constant vertical wrist pitch sum (used for `home_screen_xyz`, `h_travel_mm`, `h_hover_mm`, unidirectional `_sweep_to`, and calibrated hover ceiling trims).
+- **F2 (`inverse_kinematics_mm` / `screen_to_joints`):** Closed-form shoulder pan + 2-link Law of Cosines + constant vertical wrist pitch sum (used for `home_screen_xyz`, `rest_screen_xyz` cool-down pose, `h_travel_mm`, `h_hover_mm`, unidirectional `_sweep_to`, and calibrated hover ceiling trims).
 - **F3 (`vertical_drop_joints`):** Differential straight-down move along desk `-Z` from live encoder readback to `target_h_mm`.
 - **F4 (`predict_actual_drop_joints` / `predict_drop_shift_px`):** 5-parameter learned downward servo compliance (`shoulder_lift`, `elbow_flex` gain + deadband, `wrist_flex`, and elastic `shoulder_pan_coupling`) projected back into hover-aim compensation.
 - **F5 (`compensated_vertical_lift_joints`):** Ratio-matched inverse upward compliance + uniform scalar envelope scaling (`max_lift_cmd_deg`) so `shoulder_lift`, `elbow_flex`, and `wrist_flex` break tablet contact straight upward with zero wrist dive or drag.
