@@ -95,8 +95,8 @@ class TabletController:
         # FORMULA F6 (Cosine Trajectory Interpolation): q(i) = q_start + 0.5*(1 - cos(pi*i/steps))*(target - q_start)
         cur = self._read_joints()
         max_dv = max(abs(float(target[j]) - cur[j]) for j in ARM_JOINTS)
-        n_chunks = max(1, min(4, int(math.ceil(max_dv / max_chunk))))
-        dt_chunk = max(0.10, duration_s / n_chunks)
+        n_chunks = max(1, min(16, int(math.ceil(max_dv / max_chunk))))
+        dt_chunk = max(0.12, duration_s / n_chunks)
         for c in range(1, n_chunks + 1):
             alpha = c / n_chunks
             inter = {j: cur[j] + alpha * (float(target[j]) - cur[j]) for j in ARM_JOINTS}

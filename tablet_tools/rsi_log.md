@@ -358,7 +358,7 @@
 
 ## Declared Control Formulas (Authoritative Spec — Model v7) — 2026-12-08
 
-Every autonomous arm command in `C:\Users\zhipe\lerobot\tablet_tools\tablet_server.py` (`/click` and `/home`) MUST be computed exclusively by the closed-form mathematical equations below using learned/calibrated physical constants loaded directly from `C:\Users\zhipe\lerobot\tablet_tools\kinematics_3d_calib.json` (`model_version: 7`). Zero hardcoded joint angles, zero hardcoded degree offsets, zero heuristic lift ramps, zero per-icon lookup tables, and zero silent `.get()` fallbacks are permitted on calibration or motion parameters.
+Every autonomous arm command in `tablet_tools/tablet_server.py` (`/click` and `/home`) MUST be computed exclusively by the closed-form mathematical equations below using learned/calibrated physical constants loaded directly from `tablet_tools/kinematics_3d_calib.json` (`model_version: 7`). Zero hardcoded joint angles, zero hardcoded degree offsets, zero heuristic lift ramps, zero per-icon lookup tables, and zero silent `.get()` fallbacks are permitted on calibration or motion parameters.
 
 1. **Formula F0 (`forward_kinematics_mm`):**
    - $\psi = \text{rad}(q_{\text{pan}} + d_{\text{pan}})$, $p_1 = \text{rad}(q_L + d_{p1})$, $p_2 = \text{rad}(q_L + q_E + d_{p2})$, $a_w = \text{rad}(q_L + q_E + q_W + d_{aw})$.
@@ -412,3 +412,17 @@ Every autonomous arm command in `C:\Users\zhipe\lerobot\tablet_tools\tablet_serv
 - **Supervisor Video Verification:** Both `scratch/grid9_screen1.mp4` (`59` frames @ `3.0 fps`) and `grid9_full_screen_benchmark.mp4` (`53` frames @ `3.0 fps`) inspected via `read_file`. Right-hand and middle cameras confirm feather-light vertical contact, zero nib bending, crisp straight-up releases, zero drags, and calm home return (left screen-capture panel was black during capture while Test Ground logged all events cleanly).
 - **Rule Carried Forward:** Always obtain **`AUDIT PASS`** from `formula-auditor` before every Test Ground demo; keep all autonomous arm control strictly formula-driven with zero fallbacks and zero hardcoded poses/offsets.
 
+
+
+---
+
+## Run 30 — Gentle Wake-Up Update & Live 9-Spot Warm-Up Verification (GitHub Repo) — 2026-12-08
+
+- **Controller Update (`tablet_tools/tablet_server.py`):** Expanded `_move_chunked` segment cap from `min(4, ...)` to `min(16, ...)` with `dt_chunk = max(0.12, duration_s / n_chunks)` so cold wake-ups from the folded off-screen rest pose (`shoulder_lift ≈ -103.7°`) split into smooth `<= 13°` cosine chunks. Also normalized remaining file paths in `Declared Control Formulas` above to repo-relative paths.
+- **Pre-Demo Audit Gate (`formula-auditor`):** **`AUDIT PASS`** after the edit.
+- **Live Cold Wake-Up 9-Spot Warm-Up (`warmup_recalibrate.py --check-only`):**
+  - Started from `torque_enabled: false` in resting pose (`shoulder_lift = -103.736°`) via in-place `POST /restart`.
+  - **Score:** **`6 / 9 PASSED`** — **Screen 1: `5 / 5 (100%)`**, **Screen 2: `1 / 4`** (`0` `drag_faults`, `0` `wrong_button_faults`, `0` `aborts`, `18/18` clean `DOWN + UP` raw events, `median_err_px = 8.06`, `verdict = REFIT_RECOMMENDED`).
+  - Screen 2 misses were borderline (`#6 Mid-Right` `14.4 px`, `#7 Bottom-Left` `12.8 px`, `#9 Bottom-Right` `14.4 px` against `radius = 10`, where `#9` ran out of hover steps after a late height-guard lift while Formula F4 drop prediction stayed within `2.5 px`).
+  - Offline LOZO cross-validation check (`warmup_recalibrate.py --apply-refit --dry-run`) confirmed existing `kinematics_3d_calib.json` outperformed refitting (`cur_mean_px = 7.21` vs `lozo_mean_px = 7.83`), so calibration was cleanly kept unchanged.
+- **Video & Automatic Cool-Down Verification:** Visually inspected `warmup_live_check.mp4` (`127` frames @ `3.0 fps`) via `read_file`: confirmed smooth unhurried wake-up from the parked resting pose behind the tablet, light vertical touches, crisp straight-up releases, and automatic return to relaxed motor power-off (`torque_enabled: false`, `shoulder_lift = -103.648°`).
