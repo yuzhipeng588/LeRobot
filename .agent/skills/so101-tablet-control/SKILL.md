@@ -18,8 +18,41 @@ Run all hardware services directly from this repository root (`LeRobot/`) so eve
   - Autonomous endpoints: `POST /click` (`{"x", "y", "button"}`), `POST /home`, `POST /release`, `POST /launch_test_ground`, `GET /health`, `GET /state`.
   - **Idle cool-down & auto-wake:** After `idle_release_s` (`20 s`) of inactivity—or whenever `POST /release` or normal server shutdown runs—the controller clears the tablet via Formula F5, lowers gently to the calibrated off-screen rest pose (`rest_screen_xyz`, Formula F2), and disables motor torque so motors stay cool and save energy. The next `/click` or `/home` re-enables arm torque cleanly while keeping `gripper` torque disabled.
   - Manual teleop passthroughs (`/send_joints`, `/move_joints`) are strictly isolated and never invoked by `/click` or `/home`.
-- **Vision Streamer (`tablet_tools/vision_stream.py`, `http://127.0.0.1:8767`):** Exports 3-camera `.mp4` verification recordings (`GET /save_video`).
+- **Vision Streamer (`tablet_tools/vision_stream.py`, `http://127.0.0.1:8767`):** Passive frame/video streamer serving live desktop snapshots (`GET /snapshot` -> `latest_screen.jpg` + `latest_cam2.jpg`), 3-camera `.mp4` verification recordings (`GET /save_video`), and raw frame diffs (`GET /diff`). Restart this daemon if `latest_screen.jpg` turns black after a Windows lock/unlock while OBS Virtual Camera is running.
 - **Test Ground (`tablet_tools/test_ground.py`, `http://127.0.0.1:8768`):** Simulated `1285 × 1040` scorer (`radius = 10`, pass `<= 11 px`) tracking accuracy, drag faults, wrong-button faults, and raw pointer events.
+
+---
+
+## Architecture & Zero-Heuristic Rule (Lesson Learned)
+Keep responsibilities strictly separated — **never** blend vision, UI heuristics, or task logic into the arm executor:
+1. **`tablet_server.py` (`:8766`) is strictly a pure-formula hardware actuator:**
+   - Accepts only target coordinates and button (`{"x", "y", "button"}`) via `POST /click`, plus `/home` and `/release`.
+   - **NEVER** add vision, screenshots, button/icon detection, coordinate guessing, grid overlays, or task-specific heuristics to `tablet_server.py` or any Python controller script, and **NEVER** propose heuristic shortcuts.
+2. **`vision_stream.py` (`:8767`) is strictly a passive frame/video streamer:**
+   - Streams raw desktop (`latest_screen.jpg`) and physical camera feeds (`latest_cam2.jpg`, `.mp4` video) with zero task interpretation.
+3. **The AI agent / subagent is the vision & decision brain:**
+   - Reads raw images/video directly, identifies any requested UI target visually, maps its position into the calibrated desktop coordinate space, sends `(x, y, button)` to `:8766/click`, visually verifies the result in `:8767`, and decides autonomously whether to retry or finish.
+
+---
+
+## End-to-End Workflow for Generalizable Screen & Game Click Tasks
+Follow this zero-heuristic loop whenever given a general desktop or game clicking task (including recurring tasks via `/schedule`):
+
+1. **Readiness & Stream Check:**
+   - Check `GET http://127.0.0.1:8766/health` (`ok: true`, live `cursor`) and `GET http://127.0.0.1:8767/snapshot`.
+   - Open `latest_screen.jpg` via `read_file` to confirm OBS capture is live (not black). If black while OBS is open, restart `tablet_tools/vision_stream.py` (or ask the user to toggle OBS Virtual Camera).
+   - If the setup has been idle across sessions or days, run **Level 1** (`warmup_recalibrate.py --check-only`) on Test Ground first.
+2. **Observe (Subagent Vision):**
+   - Inspect `latest_screen.jpg` (from `GET :8767/snapshot`) with `read_file` to read the current screen state and locate the target control (e.g., reset button in the active tab, counter value).
+3. **Map Target Coordinates (Subagent):**
+   - Map the target's visual position in the OBS screen capture to the desktop screen coordinates consistent with the calibrated Test Ground mapping (`1285 × 1040` region). Never hardcode button coordinates in Python scripts.
+4. **Act (Pure-Formula Executor):**
+   - Send `POST http://127.0.0.1:8766/click` with ONLY `{"x": <x>, "y": <y>, "button": "left"|"right"}`.
+5. **Verify & Decide (Subagent Vision):**
+   - Request a fresh `GET :8767/snapshot` (or `GET :8767/save_video?seconds=...`) and inspect via `read_file` to confirm both clean stylus execution and the expected on-screen result (e.g., counter updated to `30`).
+   - If the click missed or the UI state did not update, adjust `(x, y)` from the visual evidence and retry cleanly; once verified, finish (or wait for the next interval).
+6. **Release & Cool-Down:**
+   - Call `POST http://127.0.0.1:8766/release` (or let `idle_release_s` trigger after `20 s`) so the arm parks off-screen and disables motor torque between tasks or recurring intervals.
 
 ---
 
@@ -60,7 +93,7 @@ Use if the tablet shifted, the pen was re-taped, or `warmup_recalibrate.py` repo
 
 ## Hard Safety Invariants (NEVER Violate)
 1. **NEVER command or enable `gripper` torque:** Keep `gripper` torque disabled at all times.
-2. **NEVER click inside a live production game window during testing/calibration:** Use `test_ground.py` (`:8768`) exclusively.
+2. **Keep calibration/debugging strictly on Test Ground:** Calibration, formula debugging, and warm-up checks MUST use `test_ground.py` (`:8768`) exclusively, never a live game window. Only execute live game/desktop clicks when explicitly tasked by the user, following the End-to-End Workflow above with visual verification.
 3. **Always lift, park, & release motor torque when idle:** Use **Formula F5** clear lifts (`h_clear_mm`) and **Formula F2** home/rest parking (`home_screen_xyz` / `rest_screen_xyz`), leaving `pen_down: false` and calling `POST /release` (or letting `idle_release_s` trigger) after tasks so motors are not held energized indefinitely.
 4. **Enforce safety bounds:** Touch targets remain clamped within `touch_h_safety_bounds_mm` and gated by live non-stale cursor readback.
 5. **Keep runtime artifacts untracked:** Never commit click logs, backup calibration files, webcam frames, game backgrounds, or `.mp4` clips.

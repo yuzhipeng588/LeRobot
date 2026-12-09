@@ -39,6 +39,10 @@ Full equations and symbol definitions live in [`tablet_tools/rsi_log.md`](tablet
 
 Manual passthrough endpoints (`/send_joints`, `/move_joints`) are isolated for interactive teleoperation and are never invoked by autonomous `/click` or `/home` flows.
 
+> **Agent End-to-End Click Workflow (Zero-Heuristic Separation):**
+> - [`tablet_tools/vision_stream.py`](tablet_tools/vision_stream.py) passively streams raw desktop + camera frames (`GET :8767/snapshot`, `/save_video`) with zero task logic.
+> - **The AI agent / subagent** inspects the screen image directly, maps any requested button into desktop screen coordinates, sends plain `{"x", "y", "button"}` to [`tablet_tools/tablet_server.py`](tablet_tools/tablet_server.py) (`POST :8766/click`), visually verifies the outcome, and decides whether to retry or release (`POST :8766/release`). Never add vision, screenshots, or UI heuristics to `tablet_server.py`. See [`.agent/skills/so101-tablet-control/SKILL.md`](.agent/skills/so101-tablet-control/SKILL.md).
+
 ---
 
 > See [`docs/APPROACH.md`](docs/APPROACH.md) for a concise walkthrough of the final pure-formula 3D controller design and the major approaches tried along the way.
